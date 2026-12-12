@@ -4,7 +4,7 @@ CREATE TABLE IF NOT EXISTS jobs (
   input TEXT NOT NULL,
   status VARCHAR(20) NOT NULL,
   result TEXT,
-  created_at DATETIME DEFAULT CURRENT_TIMESTAMP(3),
+  created_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3),
   started_at DATETIME(3),
   completed_at DATETIME(3)
 );

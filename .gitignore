@@ -1,3 +1,6 @@
 .venv/
 __pycache__/
 
+#Anthropic API key, never commit
+.env
+

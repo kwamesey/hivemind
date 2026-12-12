@@ -1,7 +1,14 @@
-import redis,uuid,time,pymysql
-# creates Redis connection
+import redis,uuid,time,pymysql,anthropic
+from dotenv import load_dotenv
+load_dotenv()  # Load environment variables from .env file
+
+# creates Redis connection and MariaDB connection. Redis is used for job queueing 
+# and MariaDB is used for job tracking and results storage.
 r = redis.Redis(host='localhost', port=6379, decode_responses=True)
 db = pymysql.connect(host='localhost', user='root', password='hivemind', database='hivemind', autocommit=True)
+
+# AI client for processing jobs. Reads API key from .env
+client = anthropic.Anthropic()  
 
 #creates group for the workers to read from the job_queue stream.
 #If a group exists already, it will raise a BUSYGROUP error, which we catch and ignore
@@ -16,6 +23,16 @@ except redis.exceptions.ResponseError as e:
 #Create a unique worker ID for this instance of the worker
 work_id = (uuid.uuid4().hex[:4])
 
+def call_llm(prompt):
+    response = client.messages.create(
+        model="claude-haiku-5-5",
+        max_tokens = 300,
+        messages=[{"role": "user", "content": prompt}]
+    )
+    return response.content[0].text
+
+
+
 #Once we get a job, we simulate processing it by sleeping for 2 seconds, 
 # then we uppercase the input and store it in Redis as the result. 
 # We also update the job status to "completed" and acknowledge the message in the stream.
@@ -25,8 +42,8 @@ def process_job(job_data, redis_id):
     with db.cursor() as cur:
         cur.execute("UPDATE jobs SET started_at = NOW(3) WHERE id = %s", (job_id,))
 
-    time.sleep(2) #simulate processing time
-    result = job_input.upper() #simulate processing result
+    result = call_llm(job_input)  #call to the LLM to process the job input and get the result
+
 
     #update the job in Redis with the result and status
     r.hset(name = f"job:{job_id}", mapping={"result": result, "status": "completed"})

@@ -22,6 +22,9 @@ work_id = (uuid.uuid4().hex[:4])
 #and storing the result in Redis. If job wasn't acknowledged, print an error message to the console.
 def process_job(job_data, redis_id):
     job_id, job_input, job_type =job_data["id"], job_data["input"], job_data["type"]
+    with db.cursor() as cur:
+        cur.execute("UPDATE jobs SET started_at = NOW(3) WHERE id = %s", (job_id,))
+
     time.sleep(2) #simulate processing time
     result = job_input.upper() #simulate processing result
 
@@ -30,12 +33,12 @@ def process_job(job_data, redis_id):
 
     #update the job in the database with the result and status
     with db.cursor() as cur:
-        cur.execute("UPDATE jobs SET result = %s, status = %s, completed_at = NOW() WHERE id = %s", (result, "completed", job_id))
+        cur.execute("UPDATE jobs SET result = %s, status = %s, completed_at = NOW(3) WHERE id = %s", (result, "completed", job_id))
 
     #printing and acknowledging the job in the stream. 
     print(f"Processed job {job_id} of type {job_type} with input {job_input}. Result: {result}")
     acked = r.xack("job_queue", "workers", redis_id)
-    
+
     #if the job wasn't acknowledged, print an error message to the console
     if acked == 0:
         print(f"Failed to acknowledge message {redis_id} for job {job_id}")

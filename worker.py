@@ -18,28 +18,41 @@ work_id = (uuid.uuid4().hex[:4])
 #Once we get a job, we simulate processing it by sleeping for 2 seconds, 
 # then we uppercase the input and store it in Redis as the result. 
 # We also update the job status to "completed" and acknowledge the message in the stream.
+#and storing the result in Redis. If job wasn't acknowledged, print an error message to the console.
+def process_job(job_data, redis_id):
+    job_id, job_input, job_type =job_data["id"], job_data["input"], job_data["type"]
+    time.sleep(2) #simulate processing time
+    result = job_input.upper() #simulate processing result
+
+    r.hset(name = f"job:{job_id}", mapping={"result": result, "status": "completed"})
+
+    print(f"Processed job {job_id} of type {job_type} with input {job_input}. Result: {result}")
+    acked = r.xack("job_queue", "workers", redis_id)
+    if acked == 0:
+        print(f"Failed to acknowledge message {redis_id} for job {job_id}")
+
+
 while True:
+    #grabs a pending job from the stream that has been idle for at least 30 seconds (crashed worker scenario).
+    # If there are no pending jobs, it will return an empty list.
+    claim_pending_job = r.xautoclaim("job_queue", "workers", f"worker-{work_id}", min_idle_time=30000, count=1)
+
+    # if there is a pending job we process it and acknowledge it, 
+    # otherwise we read a new job from the stream
+    if claim_pending_job[1] != []:
+        redis_id, job_data = claim_pending_job[1][0]
+        print(f"Claimed & Processing Pending Job {job_data['id']}")
+        process_job(job_data, redis_id)
+
+    
     messages = r.xreadgroup("workers",f"worker-{work_id}", {"job_queue":">"}, count=1, block=5000)
-    print(messages)
+    #print(messages) check to see how messages are printed in the console, for debugging purposes
     if messages == []:
         continue
     stream_name,entries = messages[0]
     redis_id, job_data = entries[0]
-    job_id = job_data["id"]
-    job_input = job_data["input"]
-    job_type = job_data["type"]
-
-    time.sleep(2) #simulate processing time
-
-    result = job_input.upper() #simulate processing result
-
-    #creating a dictionary to hold the result and status, then storing it in Redis
-    r.hset(name = f"job:{job_id}", mapping={"result": result, "status": "completed"})
-    #acknowledge the message in the stream so it won't be processed again
-    acked = r.xack(stream_name, "workers", redis_id)
-    #if the message was not acknowledged, print a warning
-    if acked == 0:
-        print(f"Failed to acknowledge message {redis_id} for job {job_id}")
+    print(f"Processing Job {job_data['id']}")
+    process_job(job_data, redis_id)
 
 
 

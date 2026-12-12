@@ -1,6 +1,7 @@
-import redis,uuid,time
+import redis,uuid,time,pymysql
 # creates Redis connection
 r = redis.Redis(host='localhost', port=6379, decode_responses=True)
+db = pymysql.connect(host='localhost', user='root', password='hivemind', database='hivemind', autocommit=True)
 
 #creates group for the workers to read from the job_queue stream.
 #If a group exists already, it will raise a BUSYGROUP error, which we catch and ignore
@@ -24,10 +25,18 @@ def process_job(job_data, redis_id):
     time.sleep(2) #simulate processing time
     result = job_input.upper() #simulate processing result
 
+    #update the job in Redis with the result and status
     r.hset(name = f"job:{job_id}", mapping={"result": result, "status": "completed"})
 
+    #update the job in the database with the result and status
+    with db.cursor() as cur:
+        cur.execute("UPDATE jobs SET result = %s, status = %s, completed_at = NOW() WHERE id = %s", (result, "completed", job_id))
+
+    #printing and acknowledging the job in the stream. 
     print(f"Processed job {job_id} of type {job_type} with input {job_input}. Result: {result}")
     acked = r.xack("job_queue", "workers", redis_id)
+    
+    #if the job wasn't acknowledged, print an error message to the console
     if acked == 0:
         print(f"Failed to acknowledge message {redis_id} for job {job_id}")
 

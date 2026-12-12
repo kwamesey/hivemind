@@ -1,0 +1,9 @@
+CREATE TABLE IF NOT EXISTS jobs (
+  id CHAR(36) PRIMARY KEY,
+  type VARCHAR(50) NOT NULL,
+  input TEXT NOT NULL,
+  status VARCHAR(20) NOT NULL,
+  result TEXT,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  completed_at DATETIME
+);

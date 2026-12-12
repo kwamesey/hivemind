@@ -1,12 +1,13 @@
 from fastapi import FastAPI,HTTPException
 from pydantic import BaseModel
-import redis
-import uuid
+import redis,uuid,pymysql
 
 #creats API instance and Redis connection
 app = FastAPI()
 r = redis.Redis(host='localhost', port=6379, decode_responses=True)
-#dictionary to hold jobs in memory, keyed by job ID (temporary solution, will be replaced by SQLite database)
+
+db = pymysql.connect(host='localhost', user='root', password='hivemind', database='hivemind')
+#dictionary to hold jobs in memory, keyed by job ID (temporary solution, will be replaced by mySQL(mariadb) database)
 jobs = {}
 #a job request: client sends type and input, server fills in ID and status
 class Job(BaseModel):
@@ -30,6 +31,14 @@ def create_job(job: Job):
     jobs[job.id] = job
     #store the job in Redis as a dictionary and add it to the job_queue stream
     r.hset(name = f"job:{job.id}", mapping={"type": job.type, "status": job.status, "input": job.input})
+    #inserting job into database(MySQL, (mariaDB)) for permanent history
+    with db.cursor() as cur:
+        cur.execute(
+            "INSERT INTO jobs (id, type, input, status) VALUES (%s, %s, %s, %s)",
+            (job.id, job.type, job.input, job.status),
+        )
+    db.commit()
+
     r.xadd("job_queue", {"id": job.id, "input": job.input, "type": job.type})
     return {"job_id": job.id, "status": job.status}
 

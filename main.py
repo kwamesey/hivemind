@@ -28,13 +28,17 @@ def create_job(job: Job):
     job.id = str(uuid.uuid4())
     job.status = "queued"
     jobs[job.id] = job
-    r.xadd("jobs", {"id": job.id, "input": job.input, "type": job.type})
+    #store the job in Redis as a dictionary and add it to the job_queue stream
+    r.hset(name = f"job:{job.id}", mapping={"type": job.type, "status": job.status, "input": job.input})
+    r.xadd("job_queue", {"id": job.id, "input": job.input, "type": job.type})
     return {"job_id": job.id, "status": job.status}
 
 @app.get("/jobs/{job_id}")
 # Endpoint to retrieve a specific job by its ID
 def get_job(job_id: str):
-    job = jobs.get(job_id)
-    if job is None:
+    #gets the job from the Redis dictionary by its ID, 
+    # if it doesn't exist, raises a 404 error
+    job = r.hgetall(f"job:{job_id}")
+    if job == {}:
         raise HTTPException(status_code=404, detail="Job not found")
     return job

@@ -1,8 +1,10 @@
 from fastapi import FastAPI,HTTPException
 from pydantic import BaseModel
+import redis
 import uuid
 
 app = FastAPI()
+r = redis.Redis(host='localhost', port=6379, decode_responses=True)
 
 jobs = {}
 class Job(BaseModel):
@@ -21,6 +23,7 @@ def create_job(job: Job):
     job.id = str(uuid.uuid4())
     job.status = "queued"
     jobs[job.id] = job
+    r.xadd("jobs", {"id": job.id, "input": job.input, "type": job.type})
     return {"job_id": job.id, "status": job.status}
 
 @app.get("/jobs/{job_id}")

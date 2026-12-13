@@ -29,7 +29,9 @@ def call_llm(prompt):
         max_tokens = 300,
         messages=[{"role": "user", "content": prompt}]
     )
-    return response.content[0].text
+    for reply in response.content:
+            if reply.type == "text":
+                return reply.text
 
 PROMPTS = {"question": "Answer this question clearly in 2-3 sentences:\n\n", 
            "summarize": "Summarize this text in 3 bullet points:\n\n", 
@@ -63,7 +65,7 @@ def process_job(job_data, redis_id):
                 r.xack("job_queue","workers",redis_id) # acknowledged the failed job in our normal stream, so that we never try to do it again
                 return
 
-            time.sleep(2)  # Wait before retrying
+            time.sleep(2 ** attempt)  # Wait before retrying
 
     #update the job in Redis with the result and status
     r.hset(name = f"job:{job_id}", mapping={"result": result, "status": "completed"})

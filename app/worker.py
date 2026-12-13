@@ -39,12 +39,13 @@ PROMPTS = {"question": "Answer this question clearly in 2-3 sentences:\n\n",
            }
 
 
-#Once we get a job, we simulate processing it by sleeping for 2 seconds, 
-# then we uppercase the input and store it in Redis as the result. 
-# We also update the job status to "completed" and acknowledge the message in the stream.
-#and storing the result in Redis. If job wasn't acknowledged, print an error message to the console.
+# Processes one job: builds the prompt from its type and calls Claude,
+# with up to 3 attempts (exponential backoff between them).
+# On success: saves the result to Redis and MariaDB, marks it completed, and XACKs it.
+# If every attempt fails: marks it failed, adds it to the dead_letter stream, and XACKs it.
 def process_job(job_data, redis_id):
     job_id, job_input, job_type =job_data["id"], job_data["input"], job_data["type"]
+    db.ping(reconnect=True)
     with db.cursor() as cur:
         cur.execute("UPDATE jobs SET started_at = NOW(3) WHERE id = %s", (job_id,))
 
@@ -58,6 +59,7 @@ def process_job(job_data, redis_id):
             print(f"Error processing job {job_id} on attempt {attempt + 1}: {e}")
             if attempt == 2:  # If it's the last attempt, mark it failed
                 r.hset(name = f"job:{job_id}", mapping = {"result" : str(e), "status": "failed"})
+                db.ping(reconnect=True)
                 with db.cursor() as cur:
                     cur.execute("UPDATE jobs SET result = %s, status = %s, completed_at = NOW(3) WHERE id = %s ", (str(e),"failed",job_id))
 
@@ -71,6 +73,7 @@ def process_job(job_data, redis_id):
     r.hset(name = f"job:{job_id}", mapping={"result": result, "status": "completed"})
 
     #update the job in the database with the result and status
+    db.ping(reconnect=True)
     with db.cursor() as cur:
         cur.execute("UPDATE jobs SET result = %s, status = %s, completed_at = NOW(3) WHERE id = %s", (result, "completed", job_id))
 

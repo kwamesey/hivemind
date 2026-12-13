@@ -38,6 +38,7 @@ def create_job(job: Job):
     #store the job in Redis as a dictionary and add it to the job_queue stream
     r.hset(name = f"job:{job.id}", mapping={"type": job.type, "status": job.status, "input": job.input})
     #inserting job into database(MySQL, (mariaDB)) for permanent history
+    db.ping(reconnect=True)
     with db.cursor() as cur:
         cur.execute(
             "INSERT INTO jobs (id, type, input, status) VALUES (%s, %s, %s, %s)",

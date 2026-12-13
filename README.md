@@ -6,6 +6,7 @@
   <img src="results/hivemind_4_workers.gif" alt="4 workers sharing one queue" width="100%"><br>
   <sub>Four workers pulling 100 jobs from the same Redis stream (sped up 3x).</sub>
 </p>
+
 ---
 
 ## Features
@@ -137,28 +138,25 @@ Python, FastAPI, Uvicorn, Redis Streams, MariaDB (MySQL-compatible), Docker Comp
 
 ## Getting started
 
-**Requirements:** Python 3.12+, Docker Desktop, and an Anthropic API key.
+**Requirements:** Python 3.12+, Docker Desktop (running), and an Anthropic API key.
 
 ```bash
-# 1. Start Redis and MariaDB (schema.sql runs automatically on first start)
-docker compose up -d
-
-# 2. Set up Python
+# 1. Set up Python
 python -m venv .venv
 source .venv/Scripts/activate      # Windows Git Bash  (macOS/Linux: source .venv/bin/activate)
 pip install -r requirements.txt
 
-# 3. Add your API key (this file is git-ignored)
+# 2. Add your API key (this file is git-ignored)
 echo "ANTHROPIC_API_KEY=your-key-here" > .env
 
-# 4. Run the API
-uvicorn main:app --reload
-
-# 5. In other terminals, start as many workers as you like
-python worker.py
+# 3. Start everything: Redis, MariaDB, the API and 4 workers
+./scripts/start.sh              # or ./scripts/start.sh 2 for 2 workers
+./scripts/start.sh --fresh      # wipe all data and start clean
 ```
 
-Then open **http://127.0.0.1:8000/docs** to submit jobs from the browser.
+Then open **http://127.0.0.1:8000/docs** to submit jobs and check their status.
+
+Press **Ctrl+C** to stop the API and workers. Hivemind then prints an AI summary of any jobs that failed. The Redis and MariaDB containers keep running; stop them with `docker compose stop`..
 
 ### Example
 
@@ -185,14 +183,18 @@ curl http://127.0.0.1:8000/jobs/3f1c...
 
 ```
 HiveMind/
-├── main.py              # FastAPI app: create and look up jobs
-├── worker.py            # Worker loop: claim, process, retry, dead-letter
-├── summarizer.py        # AI root-cause summary of failed jobs
-├── load_test.py         # Throughput and latency measurement
-├── schema.sql           # MariaDB jobs table
-├── docker-compose.yml   # Redis and MariaDB
+├── app/
+│   ├── main.py            # FastAPI service: accepts jobs, returns status
+│   └── worker.py          # Workers: pull jobs, call Claude, retry, dead-letter
+├── scripts/
+│   ├── start.sh           # One command to start the whole system
+│   ├── load_test.py       # Measures throughput and queue wait
+│   └── summarizer.py      # AI root-cause report on failed jobs
+├── results/               # Load test video, GIF and screenshot
+├── schema.sql             # MariaDB jobs table, runs on first start
+├── docker-compose.yml     # Redis and MariaDB containers
 ├── requirements.txt
-└── results/             # Load test screenshot and demo GIF
+└── README.md
 ```
 
 ## Roadmap

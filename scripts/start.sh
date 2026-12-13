@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Starts Hivemind: Redis + MariaDB (Docker), the API, and N workers.
 # On Ctrl+C it stops the API and workers, then prints an AI failure report.
-# Usage: ./scripts/start.sh [num_workers]   (default 4)
+# Usage: ./scripts/start.sh 
+[--fresh] [num_workers]   (default 4)
 # The Docker containers keep running after exit; stop them with: docker compose stop
 
 set -e                                   # stop the script if any setup command fails

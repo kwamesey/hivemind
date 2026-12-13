@@ -47,8 +47,23 @@ def process_job(job_data, redis_id):
         cur.execute("UPDATE jobs SET started_at = NOW(3) WHERE id = %s", (job_id,))
 
     prompt = PROMPTS.get(job_type, "") + job_input
-    result = call_llm(prompt)  #call to the LLM to process the job input and get the result
 
+    for attempt in range(3):  # Retry up to 3 times
+        try :
+            result = call_llm(prompt)  #call to the LLM to process the job input and get the result
+            break
+        except Exception as e:
+            print(f"Error processing job {job_id} on attempt {attempt + 1}: {e}")
+            if attempt == 2:  # If it's the last attempt, mark it failed
+                r.hset(name = f"job:{job_id}", mapping = {"result" : str(e), "status": "failed"})
+                with db.cursor() as cur:
+                    cur.execute("UPDATE jobs SET result = %s, status = %s, completed_at = NOW(3) WHERE id = %s ", (str(e),"failed",job_id))
+
+                r.xadd("dead_letter", {"id" : job_id, "error": str(e)}) # creates Redis stream for failed jobs and stores job inside
+                r.xack("job_queue","workers",redis_id) # acknowledged the failed job in our normal stream, so that we never try to do it again
+                return
+
+            time.sleep(2)  # Wait before retrying
 
     #update the job in Redis with the result and status
     r.hset(name = f"job:{job_id}", mapping={"result": result, "status": "completed"})
@@ -87,10 +102,3 @@ while True:
     redis_id, job_data = entries[0]
     print(f"Processing Job {job_data['id']}")
     process_job(job_data, redis_id)
-
-
-
-
-
-    
-

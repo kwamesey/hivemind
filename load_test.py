@@ -4,7 +4,7 @@ import time, requests, pymysql
 # Sends N jobs to the API, waits for them to complete, and then reports the total time, throughput, average queue wait time, 
 # and average processing time.
 
-N = 100  # number of jobs to send
+N = 2  # number of jobs to send (was 100 for the recorded test)
 
 db = pymysql.connect(host="localhost", user="root", password="hivemind",
                      database="hivemind", autocommit=True)
@@ -14,7 +14,7 @@ ids = []
 start = time.time()
 for i in range(N):
     resp = requests.post("http://127.0.0.1:8000/jobs",
-                         json={"type": "uppercase", "input": f"job {i}"})
+                         json={"type": "question", "input": f"job {i}"})
     ids.append(resp.json()["job_id"])
 print(f"Submitted {N} jobs in {time.time() - start:.2f}s")
 

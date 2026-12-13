@@ -33,7 +33,7 @@ def create_job(job: Job):
     job.status = "queued"
     job.type = job.type.lower()  # Ensure job type is lowercase for consistency
     if job.type not in allowed_types:
-        raise HTTPException(status_code=400, detail=f"Invalid job type. Allowed types: {allowed_types}")
+        raise HTTPException(status_code=400, detail=f"Invalid job type. Allowed types are: {', '.join(allowed_types)}")
 
     #store the job in Redis as a dictionary and add it to the job_queue stream
     r.hset(name = f"job:{job.id}", mapping={"type": job.type, "status": job.status, "input": job.input})

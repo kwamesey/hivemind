@@ -61,7 +61,7 @@ Measured with `load_test.py`: 100 jobs, each with 2 s of simulated work, on one 
 - A repeat run gave 50.42 s and 1.98 jobs/s, so the numbers are consistent.
 - Sanity check: with one worker the first job waits 0 s and the last about 198 s, so the average wait should be about 100 s. Measured: 99 s.
 
-![Load test output](results/load_test_1_vs_4_workers.png)
+![Load test output](results/load_test_1vs4_workers.png)
 
 > Throughput here is capped by the simulated 2 s job, not by Redis. With real LLM calls, the model API's speed and rate limits become the limit.
 

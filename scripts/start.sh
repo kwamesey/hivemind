@@ -5,8 +5,17 @@
 # The Docker containers keep running after exit; stop them with: docker compose stop
 
 set -e                                   # stop the script if any setup command fails
-NUM_WORKERS=${1:-4}                      # first argument, or 4 if none given
+
 cd "$(dirname "$0")/.."                  # always run from the repo root
+
+if [ "$1" = "--fresh" ]; then            # optional clean slate
+  echo "Fresh start: deleting containers and data..."
+  docker compose down -v
+  shift                                  # drop --fresh so $1 is the worker count again
+fi
+NUM_WORKERS=${1:-4}                      # first argument, or 4 if none given
+
+
 
 # Activate the virtual environment (Windows Git Bash or macOS/Linux)
 if [ -f .venv/Scripts/activate ]; then

@@ -31,6 +31,10 @@ def call_llm(prompt):
     )
     return response.content[0].text
 
+PROMPTS = {"question": "Answer this question clearly in 2-3 sentences:\n\n", 
+           "summarize": "Summarize this text in 3 bullet points:\n\n", 
+           "rewrite": "Rewrite this to be clearer and more professional:\n\n",
+           }
 
 
 #Once we get a job, we simulate processing it by sleeping for 2 seconds, 
@@ -42,7 +46,8 @@ def process_job(job_data, redis_id):
     with db.cursor() as cur:
         cur.execute("UPDATE jobs SET started_at = NOW(3) WHERE id = %s", (job_id,))
 
-    result = call_llm(job_input)  #call to the LLM to process the job input and get the result
+    prompt = PROMPTS.get(job_type, "") + job_input
+    result = call_llm(prompt)  #call to the LLM to process the job input and get the result
 
 
     #update the job in Redis with the result and status

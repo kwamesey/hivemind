@@ -2,18 +2,21 @@ from fastapi import FastAPI,HTTPException
 from pydantic import BaseModel
 import redis,uuid,pymysql
 
+
 #creats API instance and Redis connection
 app = FastAPI()
 r = redis.Redis(host='localhost', port=6379, decode_responses=True)
 
 db = pymysql.connect(host='localhost', user='root', password='hivemind', database='hivemind')
-#dictionary to hold jobs in memory, keyed by job ID (temporary solution, will be replaced by mySQL(mariadb) database)
-jobs = {}
+
+#Allowed job types for the API. If a job type is not in this list, it will be rejected.
+allowed_types = ["question", "summarize", "rewrite"]
+
 #a job request: client sends type and input, server fills in ID and status
 class Job(BaseModel):
     id: str | None = None
     status: str | None  = None
-    type: str
+    type:str 
     input: str
 
 
@@ -28,7 +31,10 @@ def root():
 def create_job(job: Job):
     job.id = str(uuid.uuid4())
     job.status = "queued"
-    jobs[job.id] = job
+    job.type = job.type.lower()  # Ensure job type is lowercase for consistency
+    if job.type not in allowed_types:
+        raise HTTPException(status_code=400, detail=f"Invalid job type. Allowed types: {allowed_types}")
+
     #store the job in Redis as a dictionary and add it to the job_queue stream
     r.hset(name = f"job:{job.id}", mapping={"type": job.type, "status": job.status, "input": job.input})
     #inserting job into database(MySQL, (mariaDB)) for permanent history

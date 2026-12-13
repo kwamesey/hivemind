@@ -2,9 +2,10 @@
 
 **A distributed task queue for AI jobs.** LLM calls are slow, fail at random and hit rate limits, so Hivemind never makes a client wait on one. The API returns a job ID in milliseconds, a pool of workers does the slow work in the background, and no job is lost when a worker crashes or the model API fails.
 
-![4 workers sharing one queue](results/hivemind_4_workers.gif)
-<sub>Four workers pulling 100 jobs from the same Redis stream (sped up 3x).</sub>
-
+<p align="center">
+  <img src="results/hivemind_4_workers.gif" alt="4 workers sharing one queue" width="100%"><br>
+  <sub>Four workers pulling 100 jobs from the same Redis stream (sped up 3x).</sub>
+</p>
 ---
 
 ## Features
